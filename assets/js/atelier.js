@@ -34,17 +34,44 @@
  if(hero){
   const control=document.querySelector('[data-sound]'),label=document.querySelector('[data-sound-label]');
   const saveData=!!navigator.connection?.saveData;
-  let visible=true,manualPause=false,started=false,ready=false,enabled=false;
+  const section=hero.closest('.hero');
+  const posterHold=4000, fadeOut=1200;
+  let visible=true,manualPause=false,started=false,enabled=false,holding=false,restartTimer=0;
   const selectSource=()=>matchMedia('(max-width:850px)').matches?hero.dataset.mobileSrc:hero.dataset.desktopSrc;
   const setLabel=()=>{if(label)label.textContent=hero.paused?'הפעלת הסרט':'עצירת הסרט';control?.setAttribute('aria-pressed',String(!hero.paused));};
-  const start=()=>{if(!visible||document.hidden||manualPause)return;if(!started){started=true;hero.src=selectSource();hero.muted=true;hero.preload='none';}hero.play().catch(setLabel);};
-  const introLight=()=>hero.closest('.hero').classList.toggle('hero-intro-light',hero.currentTime<6.1);
-  hero.addEventListener('playing',()=>{ready=true;hero.closest('.hero').classList.add('video-ready');introLight();setLabel();});hero.addEventListener('timeupdate',introLight);hero.addEventListener('seeked',introLight);
-  hero.addEventListener('pause',setLabel);hero.addEventListener('error',()=>{hero.closest('.hero').classList.remove('video-ready');setLabel();});
-  control?.addEventListener('click',()=>{if(!hero.paused){manualPause=true;hero.pause();}else{manualPause=false;visible=true;start();}});
+  const prepare=()=>{
+    if(started)return;
+    started=true;hero.muted=true;hero.preload='auto';hero.src=selectSource();
+  };
+  const start=()=>{
+    if(!visible||document.hidden||manualPause||holding)return;
+    prepare();
+    if(hero.error)hero.load();
+    if(hero.ended)hero.currentTime=0;
+    hero.play().catch(setLabel);
+  };
+  const introLight=()=>section.classList.toggle('hero-intro-light',hero.currentTime<6.1);
+  hero.addEventListener('playing',()=>{section.classList.add('video-ready');introLight();setLabel();});hero.addEventListener('timeupdate',introLight);hero.addEventListener('seeked',introLight);
+  hero.addEventListener('pause',setLabel);
+  hero.addEventListener('error',()=>{section.classList.remove('video-ready');setLabel();});
+  hero.addEventListener('ended',()=>{
+    section.classList.remove('video-ready','hero-intro-light');
+    setLabel();holding=true;clearTimeout(restartTimer);
+    if(enabled&&!reduce&&!saveData){
+      // Allow the existing 1.2s crossfade, then hold the original poster for 4s.
+      restartTimer=setTimeout(()=>{holding=false;start();},fadeOut+posterHold);
+    }
+  });
+  control?.addEventListener('click',()=>{if(!hero.paused){manualPause=true;hero.pause();}else{manualPause=false;visible=true;if(holding){clearTimeout(restartTimer);holding=false;}start();}});
   if(io)new IntersectionObserver(e=>{visible=e[0].isIntersecting;if(!visible){hero.pause();}else if(!reduce&&!saveData&&!manualPause&&enabled)start();},{threshold:.18}).observe(hero);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hero.pause();else if(visible&&!manualPause&&enabled&&!reduce&&!saveData)start();});
-  const schedule=()=>{if(!reduce&&!saveData)setTimeout(()=>{if('requestIdleCallback'in window)requestIdleCallback(()=>{enabled=true;start();},{timeout:400});else{enabled=true;start();}},2500);};
+  const schedule=()=>{
+    if(reduce||saveData)return;
+    // The first screen is already loaded. Buffer the correct local video
+    // behind the poster so the transition need not wait for a download.
+    if(visible&&!document.hidden)prepare();
+    setTimeout(()=>{enabled=true;start();},posterHold);
+  };
   if(document.readyState==='complete')schedule();else window.addEventListener('load',schedule,{once:true});
  }
  const ribbon=document.querySelector('[data-typing]');
