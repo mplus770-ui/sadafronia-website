@@ -32,6 +32,7 @@
     const prev=controls.querySelector('[data-loop-prev],[data-world-prev]'),next=controls.querySelector('[data-loop-next],[data-world-next]'),play=controls.querySelector('[data-loop-play],[data-world-play]'),out=controls.querySelector('output,[data-world-count]');
     const nav=opts.nav||[];
     let active=n,auto=!reduce,visible=false,pointer=null,hold=0,timer=0,settle=0,dragged=false,initialized=false;
+    const single=()=>opts.depth&&matchMedia('(max-width:900px)').matches;
     const offsets=()=>all.map(x=>x.offsetLeft-all[0].offsetLeft);
     const nearest=()=>{const a=offsets();return a.reduce((best,x,i)=>Math.abs(x-rail.scrollLeft)<Math.abs(a[best]-rail.scrollLeft)?i:best,0)};
     function render(i){
@@ -41,10 +42,11 @@
       if(opts.depth){all.forEach((x,j)=>{const relative=j-i;x.style.setProperty('--loop-turn',relative===0?'0deg':relative<0?'11deg':'-11deg');x.style.setProperty('--loop-scale',relative===0?'1':'.955');x.classList.toggle('loop-active',j===i);});}
     }
     function jump(i,behavior='auto'){
-      const a=offsets();rail.scrollTo({left:a[i],behavior});render(i);
+      const a=offsets();if(single()&&behavior==='smooth')rail.classList.add('is-shifting');rail.scrollTo({left:a[i],behavior});render(i);
     }
     function normalize(){
       const i=nearest(),logical=modulo(i,n);
+      if(single()){const a=offsets(),target=n+logical;if(Math.abs(rail.scrollLeft-a[target])>1)rail.scrollTo({left:a[target],behavior:'instant'});render(target);rail.classList.remove('is-shifting');return;}
       if(i<n||i>=2*n){const a=offsets();const remainder=rail.scrollLeft-a[i];rail.scrollTo({left:a[n+logical]+remainder,behavior:'instant'});render(n+logical);}
       else render(i);
     }
@@ -55,7 +57,7 @@
     prev?.addEventListener('click',()=>{touchHold();advance(-1)});next?.addEventListener('click',()=>{touchHold();advance(1)});
     play?.addEventListener('click',()=>setAuto(!auto));
     nav.forEach((b,i)=>b.addEventListener('click',()=>{touchHold();normalize();const delta=modulo(i-modulo(active,n),n);jump(active+(delta>n/2?delta-n:delta),reduce?'instant':'smooth');}));
-    rail.addEventListener('scroll',()=>{if(!initialized)return;clearTimeout(settle);settle=setTimeout(()=>{if(!pointer)normalize()},160);},{passive:true});
+    rail.addEventListener('scroll',()=>{if(!initialized)return;if(single())rail.classList.add('is-shifting');clearTimeout(settle);settle=setTimeout(()=>{if(!pointer)normalize()},160);},{passive:true});
     rail.addEventListener('pointerdown',e=>{touchHold();if(e.pointerType!=='mouse'||e.button!==0)return;rail.scrollTo({left:rail.scrollLeft,behavior:'instant'});pointer={id:e.pointerId,x:e.clientX,start:rail.scrollLeft,drag:false};dragged=false;});
     rail.addEventListener('pointermove',e=>{if(!pointer||e.pointerId!==pointer.id)return;const dx=e.clientX-pointer.x;if(Math.abs(dx)>6&&!pointer.drag){pointer.drag=true;rail.classList.add('is-dragging');rail.setPointerCapture(e.pointerId);}if(pointer.drag){e.preventDefault();rail.scrollLeft=pointer.start-dx;}});
     const end=e=>{if(!pointer||e.pointerId!==pointer.id)return;dragged=pointer.drag;pointer=null;rail.classList.remove('is-dragging');touchHold();if(dragged){clearTimeout(settle);settle=setTimeout(()=>{normalize();dragged=false;},150);}};
@@ -65,10 +67,11 @@
     rail.addEventListener('touchend',touchHold,{passive:true});rail.addEventListener('wheel',touchHold,{passive:true});
     rail.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();touchHold();advance(e.key==='ArrowRight'?1:-1);}});
     rail.addEventListener('focusin',e=>{touchHold();const card=e.target.closest('.loop-item');if(!pointer&&e.target.matches(':focus-visible')&&card&&!card.dataset.loopCopy)jump(n+Number(card.dataset.loopIndex),'instant');});
-    const initialize=()=>{if(!rail.clientWidth)return;jump(n,'instant');initialized=true;};
+    const syncCardWidth=()=>{if(opts.depth)rail.style.setProperty('--loop-card-width',rail.clientWidth+'px');};
+    const initialize=()=>{if(!rail.clientWidth)return;syncCardWidth();jump(n,'instant');initialized=true;};
     requestAnimationFrame(initialize);
     // Width changes preserve the item, not raw scroll pixels.
-    let oldWidth=0;if('ResizeObserver'in window)new ResizeObserver(()=>{if(!rail.clientWidth||oldWidth===rail.clientWidth)return;oldWidth=rail.clientWidth;clearTimeout(settle);jump(n+modulo(active,n),'instant');initialized=true;}).observe(rail);
+    let oldWidth=0;if('ResizeObserver'in window)new ResizeObserver(()=>{if(!rail.clientWidth||oldWidth===rail.clientWidth)return;oldWidth=rail.clientWidth;syncCardWidth();clearTimeout(settle);jump(n+modulo(active,n),'instant');initialized=true;}).observe(rail);
     if('IntersectionObserver'in window)new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible&&!initialized)initialize();schedule();},{threshold:.08}).observe(rail);else{visible=true;schedule();}
     setAuto(!reduce);render(n);
   }
