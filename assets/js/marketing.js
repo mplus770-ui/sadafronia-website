@@ -6,7 +6,7 @@
 
   window.dataLayer = window.dataLayer || [];
   window.sadafroniaTrack = function (eventName, parameters) {
-    window.dataLayer.push(Object.assign({ event: eventName }, parameters || {}));
+    window.dataLayer.push(Object.assign({ event: eventName }, window.sadafroniaAttribution || {}, parameters || {}));
   };
 
   // Consent Mode defaults to denied until a consent interface records a choice.
@@ -33,7 +33,9 @@
     if (href.startsWith("tel:")) window.sadafroniaTrack("contact_click", { method: "phone" });
     if (href.startsWith("mailto:")) window.sadafroniaTrack("contact_click", { method: "email" });
     if (href.includes("wa.me/")) window.sadafroniaTrack("contact_click", { method: "whatsapp" });
-    if (href.includes("contact.html")) window.sadafroniaTrack("generate_lead", { destination: href });
+    if (href.includes("facebook.com")) window.sadafroniaTrack("social_click", { platform: "facebook" });
+    if (href.includes("youtube.com")) window.sadafroniaTrack("social_click", { platform: "youtube" });
+    if (href.includes("contact.html")) window.sadafroniaTrack("contact_intent", { destination: href.split("?")[0] });
   });
 
   document.addEventListener("click", function (event) {
@@ -48,17 +50,19 @@
     });
   });
 
-  document.addEventListener("submit", function (event) {
-    if (event.target.matches("[data-contact-form]")) {
-      window.sadafroniaTrack("generate_lead", { method: "contact_form" });
-    }
-    if (event.target.matches("[data-newsletter]")) {
-      window.sadafroniaTrack("sign_up", { method: "newsletter" });
-    }
-    if (event.target.matches("[data-checkout-form]")) {
-      window.sadafroniaTrack("purchase_intent", { method: "checkout_form" });
-    }
+  window.addEventListener("sadafronia:activity", function (event) {
+    if(event.detail?.event!=="request_sent")return;
+    const form=event.detail.form;
+    window.sadafroniaTrack(form==="newsletter"?"sign_up":form==="order"?"order_request":"generate_lead",{ method:form });
   });
+  // Capture campaign attribution only; never pass email, name or phone to analytics.
+  const params=new URLSearchParams(location.search);
+  const fields=["utm_source","utm_medium","utm_campaign","utm_content","utm_term"];
+  let attribution={};
+  try{attribution=JSON.parse(sessionStorage.getItem("sadafronia_attribution")||"{}");}catch{}
+  for(const key of fields){const value=params.get(key);if(value&&/^[\p{L}\p{N}_ .-]{1,100}$/u.test(value))attribution[key]=value;}
+  try{sessionStorage.setItem("sadafronia_attribution",JSON.stringify(attribution));}catch{}
+  window.sadafroniaAttribution=attribution;
 
   const trackedDepths = new Set();
   window.addEventListener("scroll", function () {
