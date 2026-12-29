@@ -134,10 +134,10 @@ body:not(.home-page) .site-header .brand strong,body:not(.home-page) .site-heade
 .expert-note span{color:#f3d7a7!important}
 .home-page .hero::before{filter:brightness(1.09)}
 @media(min-width:361px) and (max-width:420px){.site-header .brand strong{font-size:16px!important}.site-header .brand-mark{width:33px!important;height:33px!important}}
-/* Lift the opening moving vineyard panorama, preserving contrast behind the hero copy. */
+/* Opening vineyard panorama: 5% less brightness again (95% of the previous treatment). */
 .home-page .hero.video-ready.hero-intro-light .hero-shade{background:linear-gradient(270deg,#0c101878 0%,#0c10183c 32%,transparent 68%),linear-gradient(0deg,#0c101848 0%,transparent 29%)!important}
 .home-page .hero.video-ready.hero-intro-light .hero-copy{text-shadow:0 2px 15px #0c1018a8}
-.home-page .hero.video-ready.hero-intro-light video{filter:none!important}
+.home-page .hero.video-ready.hero-intro-light video{filter:brightness(.857375)!important}
 @media(max-width:900px){.home-page .hero.video-ready.hero-intro-light .hero-shade{background:linear-gradient(0deg,#0b1119dc 0%,#0b11198a 17%,#11151d16 40%,transparent 62%)!important}}
 /* Intentional typography, identical at all breakpoints and routes. */
 .closing-content .closing-title{text-align:center!important;line-height:1.07!important;letter-spacing:-.05em;font-size:clamp(39px,5.6vw,79px)!important;margin-inline:auto}
