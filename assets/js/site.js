@@ -252,16 +252,25 @@
     if (event.target === lightbox) closeLightbox();
   });
 
-  const formEndpoint = "https://formsubmit.co/ajax/sadafronia@gmail.com";
+  const mailbox = "sadafronia@gmail.com";
+  const formEndpoint = "https://formsubmit.co/ajax/" + mailbox;
+  const fieldLabels = {name:"שם",phone:"טלפון",email:"דוא״ל",topic:"נושא",message:"הודעה",notes:"הערות להזמנה",order:"פרטי הזמנה",request_type:"סוג בקשה",marketing_consent:"הסכמה לעדכונים"};
   const submitByEmail = async (form, subject, successMessage) => {
     const submitButton = form.querySelector('[type="submit"]');
     const originalLabel = submitButton?.innerHTML;
+    const status = form.querySelector(".form-status");
+    const formData = new FormData(form);
+    const mailBody = Array.from(formData.entries())
+      .filter(([key,value]) => Object.hasOwn(fieldLabels,key) && typeof value === "string")
+      .map(([key,value]) => fieldLabels[key] + ": " + value).join("\n");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
     if (submitButton) {
       submitButton.disabled = true;
       submitButton.setAttribute("aria-busy", "true");
     }
+    if(status)status.textContent="שולחים...";
     try {
-      const formData = new FormData(form);
       formData.set("_subject", subject);
       formData.set("_template", "table");
       formData.set("_captcha", "false");
@@ -271,18 +280,27 @@
         method: "POST",
         headers: { Accept: "application/json" },
         body: formData,
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error(`Form service returned ${response.status}`);
       const receipt=await response.json();
       if(receipt.success!==true && receipt.success!=="true")throw new Error("Delivery not confirmed");
-      const status=form.querySelector('.form-status');if(status)status.textContent=successMessage;
+      if(status)status.textContent=successMessage;
       window.dispatchEvent(new CustomEvent('sadafronia:activity',{detail:{event:'request_sent',form:form.matches('[data-newsletter]')?'newsletter':form.matches('[data-checkout-form]')?'order':'contact'}}));
       form.reset();
       showToast(successMessage);
     } catch (error) {
-      const status=form.querySelector(".form-status");if(status)status.textContent="השליחה לא הושלמה. פנו אלינו במייל: sadafronia@gmail.com";
-      showToast("השליחה לא הושלמה. אפשר לפנות אלינו במייל: SADAFRONIA@GMAIL.COM");
+      if(status){
+        status.textContent="לא התקבל אישור שליחה. הפרטים נשמרו בטופס. ";
+        const link=document.createElement("a");
+        link.href="mailto:"+mailbox+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(mailBody);
+        link.textContent="פתיחת מייל עם פרטי הטופס";
+        link.style.textDecoration="underline";
+        status.append(link);
+      }
+      showToast("לא התקבל אישור שליחה. ניתן לשלוח ישירות במייל.");
     } finally {
+      clearTimeout(timer);
       if (submitButton) {
         submitButton.disabled = false;
         submitButton.removeAttribute("aria-busy");
